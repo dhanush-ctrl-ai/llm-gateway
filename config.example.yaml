@@ -1,0 +1,92 @@
+server:
+  port: 8080
+  read_timeout: 30   # seconds
+  write_timeout: 30  # seconds
+
+postgres:
+  dsn: "postgres://user:password@localhost:5432/llm_gateway?sslmode=disable"
+  max_conns: 10
+  workers: 4   # log-writer goroutines
+
+# Providers are tried in the order listed (index 0 = highest priority).
+providers:
+  - name: openai
+    api_key: "sk-..."
+    base_url: ""        # leave empty to use the default (api.openai.com)
+    failure_threshold: 5
+    open_timeout_sec: 30
+
+  - name: anthropic
+    api_key: "sk-ant-..."
+    base_url: ""
+    failure_threshold: 5
+    open_timeout_sec: 30
+
+  - name: gemini
+    api_key: "AIza..."
+    base_url: ""
+    failure_threshold: 5
+    open_timeout_sec: 30
+
+  - name: ollama
+    api_key: ""          # Ollama requires no auth
+    base_url: "http://localhost:11434"
+    failure_threshold: 3
+    open_timeout_sec: 15
+
+# Tenants (developers). Each gets their own API key and quota.
+tenants:
+  - id: alice
+    api_key: "gw-alice-secret-key"
+    rate_tokens_per_sec: 10.0   # token-bucket refill rate (weighted by estimated tokens)
+    burst: 100                  # recommended: 10x rate_tokens_per_sec
+    max_retries: 3
+    initial_delay_ms: 100
+    max_delay_ms: 30000
+
+  - id: bob
+    api_key: "gw-bob-secret-key"
+    rate_tokens_per_sec: 5.0
+    burst: 50
+    max_retries: 3
+    initial_delay_ms: 100
+    max_delay_ms: 30000
+
+# Per-model cost rates (USD per 1 000 tokens).
+# Used to compute CostUSD in request logs.
+# Restart the gateway to pick up rate changes.
+cost_rates:
+  openai:
+    gpt-4o:
+      input_per_1k: 0.005
+      output_per_1k: 0.015
+    gpt-4o-mini:
+      input_per_1k: 0.00015
+      output_per_1k: 0.0006
+    gpt-4-turbo:
+      input_per_1k: 0.01
+      output_per_1k: 0.03
+
+  anthropic:
+    claude-3-5-sonnet-20241022:
+      input_per_1k: 0.003
+      output_per_1k: 0.015
+    claude-3-haiku-20240307:
+      input_per_1k: 0.00025
+      output_per_1k: 0.00125
+
+  gemini:
+    gemini-1.5-pro:
+      input_per_1k: 0.00125
+      output_per_1k: 0.005
+    gemini-1.5-flash:
+      input_per_1k: 0.000075
+      output_per_1k: 0.0003
+
+  ollama:
+    llama3:
+      input_per_1k: 0.0
+      output_per_1k: 0.0
+    mistral:
+      input_per_1k: 0.0
+      output_per_1k: 0.0
